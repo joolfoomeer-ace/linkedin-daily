@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LinkedIn daily queue</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;color:#1b1f23}
+h1{font-size:1.4rem}.card{border:1px solid #d0d7de;border-radius:8px;padding:1rem;margin:1rem 0}
+.tag{font-size:.75rem;border-radius:99px;padding:.1rem .6rem;background:#eee}.draft{background:#fff3c4}.posted{background:#c8f0d0}
+pre{white-space:pre-wrap;font:inherit;margin:.6rem 0}a.btn{display:inline-block;background:#0a66c2;color:#fff;padding:.35rem .9rem;border-radius:99px;text-decoration:none}
+</style></head><body>
+<h1>LinkedIn daily queue</h1>
+<p>Open a draft, edit it in the issue, then add the label <b>approved</b> to publish.</p>
+<div id="list">Loading…</div>
+<script>
+// Set once: the GitHub repo that holds the issues (must be public for this page to read them)
+const REPO = new URLSearchParams(location.search).get("repo") || "joolfoomeer-ace/linkedin-daily";
+fetch(`https://api.github.com/repos/${REPO}/issues?state=all&per_page=30`).then(r => r.json()).then(items => {
+  const el = document.getElementById("list");
+  const rows = items.filter(i => !i.pull_request && i.title.startsWith("LinkedIn draft"));
+  if (!rows.length) { el.textContent = "No drafts yet."; return; }
+  el.innerHTML = "";
+  for (const i of rows) {
+    const labels = i.labels.map(l => l.name);
+    const state = labels.includes("posted") ? "posted" : labels.includes("approved") ? "approved" : i.state === "closed" ? "discarded" : "draft";
+    const m = /<!-- post -->\n?([\s\S]*?)<!-- \/post -->/.exec(i.body || "");
+    const d = document.createElement("div"); d.className = "card";
+    const head = document.createElement("div");
+    head.innerHTML = `<b></b> <span class="tag ${state}">${state}</span>`;
+    head.querySelector("b").textContent = i.title;
+    const pre = document.createElement("pre"); pre.textContent = m ? m[1].trim() : "";
+    const a = document.createElement("a"); a.className = "btn"; a.href = i.html_url; a.textContent = state === "draft" ? "Review / approve" : "Open";
+    d.append(head, pre, a); el.append(d);
+  }
+}).catch(() => document.getElementById("list").textContent = "Could not load issues (repo must be public).");
+</script></body></html>

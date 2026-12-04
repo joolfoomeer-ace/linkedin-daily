@@ -1,0 +1,30 @@
+name: daily-draft
+on:
+  schedule:
+    - cron: "0 3 * * *"   # 07:00 Mauritius
+  workflow_dispatch:
+permissions:
+  issues: write
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate draft and open a review issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python3 scripts/generate.py > draft.txt
+          {
+            echo "Edit the text below, then add the label **approved** to publish it on LinkedIn."
+            echo "Close the issue to discard it."
+            echo
+            echo '<!-- post -->'
+            cat draft.txt
+            echo '<!-- /post -->'
+          } > body.md
+          gh label create draft --force >/dev/null
+          gh label create approved --force >/dev/null
+          gh label create posted --force >/dev/null
+          gh issue create --title "LinkedIn draft $(date +%F)" --label draft --body-file body.md
