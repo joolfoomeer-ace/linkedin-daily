@@ -1,4 +1,4 @@
-name: daily-draft
+name: daily-post
 on:
   schedule:
     - cron: "0 3 * * *"   # 07:00 Mauritius
@@ -6,25 +6,29 @@ on:
 permissions:
   issues: write
 jobs:
-  draft:
+  post:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Generate draft and open a review issue
+      - name: Generate the post and publish it on LinkedIn
         env:
           GH_TOKEN: ${{ github.token }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          LINKEDIN_PERSON_ID: ${{ secrets.LINKEDIN_PERSON_ID }}
         run: |
-          python3 scripts/generate.py > draft.txt
-          {
-            echo "Edit the text below, then add the label **approved** to publish it on LinkedIn."
-            echo "Close the issue to discard it."
-            echo
-            echo '<!-- post -->'
-            cat draft.txt
-            echo '<!-- /post -->'
-          } > body.md
-          gh label create draft --force >/dev/null
-          gh label create approved --force >/dev/null
+          python3 scripts/generate.py > post.txt   # exits non-zero (no post) when there is no news
           gh label create posted --force >/dev/null
-          gh issue create --title "LinkedIn draft $(date +%F)" --label draft --body-file body.md
+          gh label create failed --force >/dev/null
+          {
+            echo '<!-- post -->'; cat post.txt; echo '<!-- /post -->'
+          } > body.md
+          if urn=$(python3 scripts/post.py post.txt 2>err.txt); then
+            echo "Posted: $urn" >> body.md
+            gh issue create --title "LinkedIn post $(date +%F)" --label posted --body-file body.md \
+              | xargs gh issue close
+          else
+            echo "FAILED: $(cat err.txt). If the token expired (60 days), re-run scripts/auth.py and update the secret." >> body.md
+            gh issue create --title "LinkedIn post $(date +%F) FAILED" --label failed --body-file body.md
+            exit 1
+          fi

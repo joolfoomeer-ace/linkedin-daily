@@ -1,8 +1,8 @@
 # linkedin-daily
 
-Daily LinkedIn draft from CISA KEV (new exploited CVEs) and Hacker News (new tech), published only after you approve it.
+Daily LinkedIn draft from CISA KEV (new exploited CVEs) and Hacker News (new tech), published automatically, no review.
 
-Flow: `daily.yml` (07:00 Mauritius) builds a draft and opens an issue -> you edit it -> add the label `approved` -> `post.yml` publishes it through the official LinkedIn API and closes the issue. `site/index.html` (GitHub Pages) lists the queue.
+Flow:  (07:00 Mauritius) builds the post and publishes it on LinkedIn straight away through the official API. Each run leaves a closed issue (label ) as a log, or an open issue labelled  with the error.  (GitHub Pages) lists that log.
 
 ## Setup
 
@@ -14,4 +14,4 @@ Flow: `daily.yml` (07:00 Mauritius) builds a draft and opens an issue -> you edi
 
 The token lasts 60 days; a failed post comments on the issue when it expires. Re-run step 2 and update the secret.
 
-Rules: only the repo owner's `approved` label publishes; the generator uses only the facts it fetched and must not include employer or client names, so still read each draft before approving.
+Because nothing is reviewed, the generator only uses facts it fetched and must not include employer or client names. To pause posting, disable the  workflow in the Actions tab.
