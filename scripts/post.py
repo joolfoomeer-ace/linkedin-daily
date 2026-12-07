@@ -31,7 +31,10 @@ if hook:
     headers = {"Content-Type": "application/json"}
     if os.environ.get("MAKE_API_KEY"):
         headers["x-make-apikey"] = os.environ["MAKE_API_KEY"]
-    r = send(urllib.request.Request(hook, json.dumps({"text": text}).encode(), headers))
+    # Make's LinkedIn module uses "little text" format: reserved characters must be
+    # backslash-escaped or LinkedIn truncates the post. '#' is left alone so hashtags work.
+    escaped = "".join("\\" + c if c in "|{}@[]()<>\\*_~" else c for c in text)
+    r = send(urllib.request.Request(hook, json.dumps({"text": escaped}).encode(), headers))
     print(f"sent-to-webhook ({r.status})")
 else:
     payload = {
