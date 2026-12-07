@@ -64,9 +64,23 @@ def tech(days=5):
                 seen.add(h["objectID"])
                 out.append({"title": h["title"], "url": h["url"], "points": h["points"]})
     out.sort(key=lambda x: -x["points"])
-    # official blogs first (on-topic, recent), then the best Hacker News finds
-    blogs = feeds()
-    return (blogs[:3] + [x for x in out if x["url"] not in {b["url"] for b in blogs[:3]}][:2])[:5]
+    # official blogs first (on-topic, recent), then the best Hacker News finds;
+    # anything already posted (SEEN_FILE, one URL per line) is dropped so days never repeat
+    posted = already_posted()
+    blogs = [b for b in feeds() if norm(b["url"]) not in posted][:3]
+    taken = {norm(b["url"]) for b in blogs} | posted
+    return (blogs + [x for x in out if norm(x["url"]) not in taken][:2])[:5]
+
+
+def norm(url):
+    return url.strip().rstrip(".,;)/").lower()
+
+
+def already_posted():
+    path = os.environ.get("SEEN_FILE")
+    if not path or not os.path.exists(path):
+        return set()
+    return {norm(u) for u in open(path, encoding="utf-8").read().split()}
 
 
 FEEDS = {  # name: (url, needs_keyword_filter)
@@ -140,8 +154,9 @@ def with_claude(c, t):
 if __name__ == "__main__":
     c = cves() if os.environ.get("INCLUDE_CVE") == "1" else []  # CVEs are opt-in
     t = tech()
-    if not c and not t:
-        sys.exit("no news today")
+    if len(t) + len(c) < int(os.environ.get("MIN_ITEMS", "2")):
+        print("not enough new items, skipping today", file=sys.stderr)
+        sys.exit(0)  # empty output = the workflow posts nothing
     try:
         text = with_claude(c, t) if os.environ.get("ANTHROPIC_API_KEY") else template(c, t)
     except Exception as e:  # fall back rather than lose the day's draft

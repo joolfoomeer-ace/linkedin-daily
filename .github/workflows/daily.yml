@@ -19,8 +19,12 @@ jobs:
           LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
           LINKEDIN_PERSON_ID: ${{ secrets.LINKEDIN_PERSON_ID }}
         run: |
-          python3 scripts/generate.py > post.txt   # exits non-zero (no post) when there is no news
           gh label create posted --force >/dev/null
+          # every URL from posts already published, so the same item is never posted twice
+          gh issue list --label posted --state all --limit 200 --json body -q '.[].body' \
+            | grep -oE 'https?://[^ )<>]+' | sort -u > seen.txt || true
+          SEEN_FILE=seen.txt python3 scripts/generate.py > post.txt
+          if [ ! -s post.txt ]; then echo "Nothing new today, no post."; exit 0; fi
           gh label create failed --force >/dev/null
           {
             echo '<!-- post -->'; cat post.txt; echo '<!-- /post -->'
