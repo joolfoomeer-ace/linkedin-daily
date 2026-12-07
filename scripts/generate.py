@@ -14,8 +14,8 @@ import urllib.parse
 import urllib.request
 
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
-HN_URL = "https://hn.algolia.com/api/v1/search?tags=story&numericFilters=created_at_i>{since},points>80&query={q}"
-TOPICS = ["kubernetes", "devops", "platform engineering", "cybersecurity", "open source infrastructure"]
+HN_URL = "https://hn.algolia.com/api/v1/search?tags=story&numericFilters=created_at_i>{since},points>60&query={q}"
+TOPICS = ["AI", "kubernetes", "devops", "cloud", "open source", "linux", "rust", "programming", "platform engineering", "database"]
 STACK = ["nginx", "kubernetes", "linux", "docker", "harbor", "java", "node", "postgres", "openssl", "gitlab", "grafana"]
 
 
@@ -37,7 +37,7 @@ def cves(days=3):
     ]
 
 
-def tech(days=2):
+def tech(days=3):
     since = int((dt.datetime.now() - dt.timedelta(days=days)).timestamp())
     seen, out = set(), []
     for q in TOPICS:
@@ -46,31 +46,27 @@ def tech(days=2):
         except Exception:
             continue
         for h in hits:
-            if h["objectID"] not in seen and h.get("url"):
+            if h["objectID"] not in seen and h.get("url") and not any(d in h["url"] for d in ("twitter.com", "x.com")):
                 seen.add(h["objectID"])
                 out.append({"title": h["title"], "url": h["url"], "points": h["points"]})
     out.sort(key=lambda x: -x["points"])
-    return out[:3]
+    return out[:4]
 
 
 def template(c, t):
-    lines = ["Security & tech watch of the day", ""]
+    lines = ["New in tech this week", ""]
+    for x in t:
+        lines.append(f"- {x['title']} {x['url']}")
     if c:
-        lines.append("Newly exploited in the wild (CISA KEV):")
-        lines += [f"- {v['id']}: {v['vendor']} {v['product']}" for v in c]
-        lines += ["", "Takeaway: a CVE only matters if the vulnerable feature is enabled AND reachable. Check exploitability before panic-patching.", ""]
-    if t:
-        lines.append("Worth reading:")
-        lines += [f"- {x['title']} {x['url']}" for x in t]
-        lines.append("")
-    lines.append("#CyberSecurity #DevSecOps #Kubernetes #CVE")
+        lines += ["", "Also exploited in the wild (CISA KEV):"] + [f"- {v['id']}: {v['vendor']} {v['product']}" for v in c]
+    lines += ["", "Which of these caught your eye?", "", "#Tech #DevOps #Cloud #OpenSource #AI"]
     return "\n".join(lines)
 
 
 def with_claude(c, t):
     prompt = (
         "Write one LinkedIn post (max 1300 characters, English, plain text, short paragraphs, "
-        "max 5 hashtags at the end) for a DevOps/SRE professional, from ONLY these facts. "
+        "max 5 hashtags at the end) for a DevOps/SRE professional about new technologies and developments in IT, from ONLY these facts (ignore empty sections). "
         "Do not invent details, versions or impact. No employer, client or internal names. "
         "End with a question to the reader.\n\n" + json.dumps({"cves": c, "tech_news": t}, indent=1)
     )
@@ -83,7 +79,8 @@ def with_claude(c, t):
 
 
 if __name__ == "__main__":
-    c, t = cves(), tech()
+    c = cves() if os.environ.get("INCLUDE_CVE") == "1" else []  # CVEs are opt-in
+    t = tech()
     if not c and not t:
         sys.exit("no news today")
     try:
